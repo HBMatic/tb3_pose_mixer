@@ -1,0 +1,29 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>tb3_pose_mixer</name>
+  <version>1.2.0</version>
+  <description>
+    Phase 3A.3 state-estimator stopgap for the tb3_marvelmind_ekf
+    pipeline. Bundles the Marvelmind bridge, IMU relay,
+    robot_localization EKF, and a pose mixer that publishes
+    EKF position plus Marvelmind heading on odometry/mixed.
+    Bypasses robot_localization's wrap-buggy yaw while the custom
+    EKF is being built. Additive only -- removing the package
+    returns the system to its prior state.
+  </description>
+  <maintainer email="harishharry23@gmail.com">Harish</maintainer>
+  <license>MIT</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <buildtool_depend>ament_cmake_python</buildtool_depend>
+
+  <depend>rclpy</depend>
+  <depend>geometry_msgs</depend>
+  <depend>nav_msgs</depend>
+  <depend>sensor_msgs</depend>
+  <depend>robot_localization</depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

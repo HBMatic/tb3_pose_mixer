@@ -1,0 +1,98 @@
+# ekf_real.yaml
+# ─────────────────────────────────────────────────────────────────────────────
+# EKF configuration for tb3_marvelmind_ekf package, paired + IMU production.
+#
+# Sensors fused:
+#   odom        (vx, vyaw)   from /{ns}/odom         (TurtleBot3 wheel odometry)
+#   imu_relay   (vyaw)       from /{ns}/imu_relay    (cleaned IMU, gyro only)
+#   marvelmind  (x, y, yaw)  from /{ns}/marvelmind/pose  (from bridge)
+#
+# odom_frame and base_link_frame are SET BY THE LAUNCH FILE, not here, so
+# the same config works for any robot namespace.
+#
+# Note: process_noise_covariance is tuned for 20 Hz IMU input (which is what
+# turtlebot3_node publishes due to a hardcoded 50ms timer). At higher IMU
+# rates the values would be slightly different but the EKF would still work.
+# ─────────────────────────────────────────────────────────────────────────────
+
+/**:
+  ros__parameters:
+    frequency:            30.0       # EKF output rate [Hz]
+    sensor_timeout:       0.5
+    two_d_mode:           true
+    publish_tf:           true
+    publish_acceleration: false
+
+    map_frame:   map
+    world_frame: map
+
+    # ── Wheel odometry ───────────────────────────────────────────────────
+    # Fuse: vx (forward speed) and vyaw (angular rate from wheel encoders).
+    # The odom topic name is RELATIVE so it picks up the EKF node's namespace:
+    #   /{ns}/odom (after the launch-level remapping handles the leading slash
+    #   in OpenCR's frame_id).
+    odom0: odom
+    odom0_config: [false, false, false,
+                   false, false, false,
+                   true,  false, false,    # vx
+                   false, false, true,     # vyaw
+                   false, false, false]
+    odom0_differential: false
+    odom0_relative:     false
+    odom0_queue_size:   5
+
+    # ── Marvelmind paired (position + firmware heading) ──────────────────
+    # Fuse: x, y, yaw (absolute pose in map frame).
+    # Covariance comes from the bridge's override of upstream values.
+    # Mahalanobis rejection at 5.0 (chi-squared 99% for 3 DOF) — reject only
+    # genuine outliers, not normal measurements.
+    pose0: marvelmind/pose
+    pose0_config: [true,  true,  false,
+                   false, false, true,     # yaw
+                   false, false, false,
+                   false, false, false,
+                   false, false, false]
+    pose0_differential:        false
+    pose0_relative:            false
+    pose0_queue_size:          5
+    pose0_rejection_threshold: 5.0
+
+    # ── IMU (gyro yaw rate only) ─────────────────────────────────────────
+    # Fuse: vyaw only. Orientation and linear acceleration ignored
+    # (covariances set to 1e6 by imu_relay node).
+    imu0: imu_relay
+    imu0_config: [false, false, false,
+                  false, false, false,
+                  false, false, false,
+                  false, false, true,      # vyaw
+                  false, false, false]
+    imu0_differential: false
+    imu0_relative:     false
+    imu0_remove_gravitational_acceleration: true
+    imu0_queue_size:   10
+
+    # ── Process noise (15x15 diagonal, row-major) ────────────────────────
+    # State: x  y  z  roll  pitch  yaw  vx  vy  vz  vroll  vpitch  vyaw  ax  ay  az
+    #
+    # Tuned for 20 Hz IMU input. Q values represent how much state can
+    # change between filter updates. Larger Q = more open to measurement
+    # corrections; smaller Q = more reliance on prediction.
+    #
+    # Yaw Q higher than typical because 20 Hz IMU rate (vs. typical 100-200 Hz)
+    # means more heading drift can accumulate between updates.
+    process_noise_covariance: [
+      0.005, 0.0,   0.0,   0.0, 0.0, 0.0,   0.0,  0.0,  0.0,  0.0, 0.0, 0.0,   0.0, 0.0, 0.0,
+      0.0,   0.005, 0.0,   0.0, 0.0, 0.0,   0.0,  0.0,  0.0,  0.0, 0.0, 0.0,   0.0, 0.0, 0.0,
+      0.0,   0.0,   0.06,  0.0, 0.0, 0.0,   0.0,  0.0,  0.0,  0.0, 0.0, 0.0,   0.0, 0.0, 0.0,
+      0.0,   0.0,   0.0,   0.0, 0.0, 0.0,   0.0,  0.0,  0.0,  0.0, 0.0, 0.0,   0.0, 0.0, 0.0,
+      0.0,   0.0,   0.0,   0.0, 0.0, 0.0,   0.0,  0.0,  0.0,  0.0, 0.0, 0.0,   0.0, 0.0, 0.0,
+      0.0,   0.0,   0.0,   0.0, 0.0, 0.01,  0.0,  0.0,  0.0,  0.0, 0.0, 0.0,   0.0, 0.0, 0.0,
+      0.0,   0.0,   0.0,   0.0, 0.0, 0.0,   0.01, 0.0,  0.0,  0.0, 0.0, 0.0,   0.0, 0.0, 0.0,
+      0.0,   0.0,   0.0,   0.0, 0.0, 0.0,   0.0,  0.01, 0.0,  0.0, 0.0, 0.0,   0.0, 0.0, 0.0,
+      0.0,   0.0,   0.0,   0.0, 0.0, 0.0,   0.0,  0.0,  0.04, 0.0, 0.0, 0.0,   0.0, 0.0, 0.0,
+      0.0,   0.0,   0.0,   0.0, 0.0, 0.0,   0.0,  0.0,  0.0,  0.0, 0.0, 0.0,   0.0, 0.0, 0.0,
+      0.0,   0.0,   0.0,   0.0, 0.0, 0.0,   0.0,  0.0,  0.0,  0.0, 0.0, 0.0,   0.0, 0.0, 0.0,
+      0.0,   0.0,   0.0,   0.0, 0.0, 0.0,   0.0,  0.0,  0.0,  0.0, 0.0, 0.02,  0.0, 0.0, 0.0,
+      0.0,   0.0,   0.0,   0.0, 0.0, 0.0,   0.0,  0.0,  0.0,  0.0, 0.0, 0.0,   0.0, 0.0, 0.0,
+      0.0,   0.0,   0.0,   0.0, 0.0, 0.0,   0.0,  0.0,  0.0,  0.0, 0.0, 0.0,   0.0, 0.0, 0.0,
+      0.0,   0.0,   0.0,   0.0, 0.0, 0.0,   0.0,  0.0,  0.0,  0.0, 0.0, 0.0,   0.0, 0.0, 0.0]
